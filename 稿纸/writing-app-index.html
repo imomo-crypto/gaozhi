@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>稿纸 · 写作</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Noto+Serif+SC:wght@300;400;600&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #F4EFE6; --bg2: #EDE6D8;
+    --ink: #1C1810; --ink2: #5A5040; --ink3: #9A8E7A;
+    --accent: #7C5C35; --accent2: #B08050; --line: #D8CFBE;
+    --today-bg: #C5B99E; --today-border: #A89070; --today-text: #3A2E1E;
+    --has-words: #7C5C35; --green: #4A7C5C; --red: #8B3A2A;
+    --radius: 4px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: var(--bg); color: var(--ink); font-family: 'Noto Serif SC', serif; min-height: 100vh; overflow-x: hidden; }
+
+  /* ── NAV ── */
+  .nav {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 18px 36px; border-bottom: 1px solid var(--line);
+    position: sticky; top: 0; background: var(--bg); z-index: 100;
+  }
+  .nav-logo { font-family: 'Cormorant Garamond', serif; font-size: 22px; font-weight: 300; letter-spacing: 0.08em; color: var(--ink); display: flex; align-items: center; gap: 10px; }
+  .nav-logo span { width: 1px; height: 16px; background: var(--line); display: inline-block; }
+  .nav-logo small { font-size: 12px; color: var(--ink3); letter-spacing: 0.12em; }
+  .nav-left { display: flex; align-items: center; gap: 8px; }
+  .nav-actions { display: flex; gap: 10px; align-items: center; }
+
+  .sync-pill { display: flex; align-items: center; gap: 5px; padding: 4px 2px; cursor: pointer; border: none; background: transparent; transition: opacity 0.2s; }
+  .sync-pill:hover { opacity: 0.7; }
+  .sync-pill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--line); flex-shrink: 0; }
+  .sync-pill.synced .dot { background: var(--green); }
+  .sync-pill.syncing .dot { background: var(--accent2); animation: pulse 1s infinite; }
+  .sync-pill.error .dot { background: var(--red); }
+  @keyframes pulse { 0%,100%{opacity:1}50%{opacity:0.4} }
+
+  .btn { padding: 8px 18px; border: 1px solid var(--line); background: transparent; color: var(--ink2); font-family: 'Noto Serif SC', serif; font-size: 13px; cursor: pointer; border-radius: var(--radius); transition: all 0.2s; letter-spacing: 0.05em; }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .btn-primary:hover { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+  .btn-sm { padding: 6px 12px; font-size: 12px; }
+  .btn-green { background: var(--green); color: #fff; border-color: var(--green); }
+  .btn-green:hover { background: #3A6A4C; border-color: #3A6A4C; color: #fff; }
+
+  /* ── CALENDAR VIEW ── */
+  #view-calendar { max-width: 960px; margin: 0 auto; padding: 36px; }
+
+  .cal-header { display: flex; align-items: center; justify-content: center; margin-bottom: 28px; gap: 20px; }
+  .cal-title { font-family: 'Cormorant Garamond', serif; font-size: 40px; font-weight: 300; letter-spacing: -0.01em; color: var(--ink); line-height: 1; }
+  .cal-title em { font-style: normal; color: var(--ink3); font-size: 26px; margin-left: 10px; }
+  .cal-nav { display: flex; align-items: center; gap: 0; }
+  .cal-prev, .cal-next { width: 32px; height: 32px; border: 1px solid var(--line); background: transparent; cursor: pointer; border-radius: 50%; color: var(--ink2); font-size: 16px; display: flex; align-items: center; justify-content: center; transition: all 0.2s; flex-shrink: 0; }
+  .cal-prev:hover, .cal-next:hover { border-color: var(--accent); color: var(--accent); }
+
+  .cal-weekdays { display: grid; grid-template-columns: repeat(7,1fr); gap: 2px; margin-bottom: 4px; }
+  .cal-weekday { font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.1em; color: var(--ink3); text-align: center; padding: 8px 0; }
+
+  .cal-grid { display: grid; grid-template-columns: repeat(7,1fr); gap: 3px; }
+  .cal-day { aspect-ratio: 1/1.05; background: var(--bg2); border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; transition: all 0.18s; position: relative; overflow: hidden; }
+  .cal-day:hover { border-color: var(--accent2); background: #E8E0D0; }
+  .cal-day.empty { background: transparent; border-color: transparent; cursor: default; }
+  .cal-day.today { background: var(--today-bg); border-color: var(--today-border); }
+  .cal-day.today:hover { background: #B8A98C; }
+  .cal-day.today .cal-day-num { color: var(--today-text); opacity: 0.55; }
+  .cal-day.today .cal-day-words { color: var(--today-text); }
+  .cal-day.has-words { border-color: var(--has-words); }
+  .cal-day.has-words .cal-day-num { color: var(--accent2); opacity: 0.6; }
+  .cal-day.today.has-words .cal-day-num { color: var(--today-text); opacity: 0.55; }
+  .cal-day.today.has-words .cal-day-words { color: var(--today-text); }
+
+  .cal-day-num {
+    font-family: 'DM Mono', monospace; font-size: 11px; color: var(--line);
+    position: absolute; top: 6px; left: 7px; line-height: 1;
+  }
+  /* word count: number only, centered, no unit label */
+  .cal-day-words {
+    font-family: 'Cormorant Garamond', serif; font-size: 16px; font-weight: 400;
+    color: var(--ink3);
+    position: absolute; top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    white-space: nowrap; line-height: 1;
+  }
+  .cal-day.has-words .cal-day-words { color: var(--accent); font-weight: 600; }
+
+  /* ── MOBILE ACTION BAR (below calendar, mobile only) ── */
+  .mobile-actions {
+    display: none;
+    gap: 8px;
+    margin-top: 20px;
+  }
+  .mobile-actions .btn { flex: 1; text-align: center; font-size: 12px; padding: 9px 10px; }
+
+  /* ── DRAFTS LIST ── */
+  .drafts-section { margin-top: 36px; padding-bottom: 60px; }
+  .drafts-title { font-family: 'Cormorant Garamond', serif; font-size: 18px; font-weight: 400; color: var(--ink2); letter-spacing: 0.06em; border-bottom: 1px solid var(--line); padding-bottom: 12px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; }
+  .drafts-list { display: flex; flex-direction: column; gap: 2px; }
+  .draft-item { display: flex; align-items: center; padding: 13px 14px; border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; transition: all 0.15s; background: var(--bg2); gap: 12px; }
+  .draft-item:hover { border-color: var(--accent2); background: #E8E0D0; }
+  .draft-date { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--ink3); min-width: 72px; }
+  .draft-title-text { flex: 1; font-size: 14px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .draft-wc { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--ink3); }
+  .draft-actions { display: flex; gap: 6px; opacity: 0; transition: opacity 0.15s; }
+  .draft-item:hover .draft-actions { opacity: 1; }
+  /* On touch devices show actions always */
+  @media (hover: none) {
+    .draft-actions { opacity: 1; }
+  }
+  .draft-action-btn { border: none; background: transparent; cursor: pointer; font-size: 13px; padding: 2px 6px; border-radius: 3px; transition: all 0.15s; }
+  .draft-action-btn:hover { background: var(--line); }
+  .draft-item.removing { opacity: 0; transform: translateX(8px); transition: opacity 0.2s, transform 0.2s; }
+  .draft-empty { text-align: center; padding: 40px; color: var(--ink3); font-size: 14px; font-style: italic; border: 1px dashed var(--line); border-radius: var(--radius); }
+
+  /* ── EDITOR ── */
+  #view-editor { display: none; min-height: calc(100vh - 65px); flex-direction: column; }
+  #view-editor.active { display: flex; }
+  .editor-topbar { display: flex; align-items: center; justify-content: space-between; padding: 16px 36px; border-bottom: 1px solid var(--line); }
+  .editor-back { display: flex; align-items: center; gap: 8px; cursor: pointer; color: var(--ink3); font-size: 13px; border: none; background: transparent; padding: 0; transition: color 0.15s; }
+  .editor-back:hover { color: var(--accent); }
+  .editor-wc-display { font-family: 'Cormorant Garamond', serif; font-size: 28px; font-weight: 300; color: var(--ink2); display: flex; align-items: baseline; gap: 6px; justify-content: flex-end; }
+  .editor-wc-display span { font-size: 13px; font-family: 'Noto Serif SC', serif; color: var(--ink3); font-weight: 300; }
+  .editor-body { flex: 1; max-width: 720px; width: 100%; margin: 0 auto; padding: 48px 36px; display: flex; flex-direction: column; gap: 24px; }
+  .editor-title-input { font-family: 'Cormorant Garamond', serif; font-size: 36px; font-weight: 300; color: var(--ink); border: none; background: transparent; outline: none; width: 100%; letter-spacing: -0.01em; line-height: 1.2; border-bottom: 1px solid var(--line); padding-bottom: 16px; }
+  .editor-title-input::placeholder { color: var(--ink3); }
+  .editor-content-input { font-family: 'Noto Serif SC', serif; font-size: 15px; font-weight: 300; color: var(--ink); border: none; background: transparent; outline: none; width: 100%; line-height: 2; resize: none; min-height: 480px; letter-spacing: 0.02em; }
+  .editor-content-input::placeholder { color: var(--ink3); }
+  .editor-footer { display: flex; align-items: center; justify-content: space-between; padding: 16px 36px; border-top: 1px solid var(--line); background: var(--bg); position: sticky; bottom: 0; }
+  .editor-meta { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--ink3); letter-spacing: 0.06em; }
+  .editor-footer-actions { display: flex; gap: 10px; }
+
+  /* ── BULK EXPORT ── */
+  #view-bulk { display: none; min-height: calc(100vh - 65px); flex-direction: column; }
+  #view-bulk.active { display: flex; }
+  .bulk-layout { display: flex; flex: 1; max-width: 960px; width: 100%; margin: 0 auto; padding: 36px; gap: 32px; align-items: flex-start; }
+  .bulk-tree { flex: 1; min-width: 0; }
+  .bulk-tree-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+  .bulk-tree-title { font-family: 'Cormorant Garamond', serif; font-size: 28px; font-weight: 300; color: var(--ink); }
+  .bulk-select-all { cursor: pointer; color: var(--ink3); font-size: 12px; font-family: 'DM Mono', monospace; letter-spacing: 0.06em; border: none; background: transparent; padding: 0; transition: color 0.15s; }
+  .bulk-select-all:hover { color: var(--accent); }
+  .date-group { margin-bottom: 3px; }
+  .date-group-header { display: flex; align-items: center; gap: 10px; padding: 12px 14px; background: var(--bg2); border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; transition: all 0.15s; user-select: none; }
+  .date-group-header:hover { border-color: var(--accent2); background: #E8E0D0; }
+  .date-group-header.has-checked { border-color: var(--accent); }
+  .dg-toggle { font-size: 9px; color: var(--ink3); transition: transform 0.2s; flex-shrink: 0; width: 12px; }
+  .date-group.open .dg-toggle { transform: rotate(90deg); }
+  .dg-cb { width: 15px; height: 15px; border: 1.5px solid var(--line); border-radius: 3px; background: var(--bg); cursor: pointer; flex-shrink: 0; display: flex; align-items: center; justify-content: center; transition: all 0.15s; font-size: 10px; color: transparent; }
+  .dg-cb.checked { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .dg-cb.indeterminate { background: var(--bg2); border-color: var(--accent2); color: var(--accent2); }
+  .dg-date { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--ink2); letter-spacing: 0.06em; flex: 1; }
+  .dg-count { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--ink3); }
+  .dg-wc { font-family: 'Cormorant Garamond', serif; font-size: 16px; color: var(--ink3); margin-left: 8px; }
+  .date-group-items { display: none; flex-direction: column; gap: 2px; margin-top: 2px; padding-left: 16px; }
+  .date-group.open .date-group-items { display: flex; }
+  .bulk-draft-row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; transition: all 0.15s; user-select: none; }
+  .bulk-draft-row:hover { border-color: var(--accent2); background: #EDE8DE; }
+  .bulk-draft-row.selected { border-color: var(--accent); background: #EAE0CC; }
+  .dr-cb { width: 15px; height: 15px; border: 1.5px solid var(--line); border-radius: 3px; background: var(--bg); flex-shrink: 0; display: flex; align-items: center; justify-content: center; transition: all 0.15s; font-size: 10px; color: transparent; }
+  .bulk-draft-row.selected .dr-cb { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .dr-title { flex: 1; font-size: 13px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dr-wc { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--ink3); }
+  .bulk-panel { width: 230px; flex-shrink: 0; position: sticky; top: 100px; }
+  .bulk-panel-inner { background: var(--bg2); border: 1px solid var(--line); border-radius: 6px; padding: 24px; }
+  .bulk-panel-title { font-family: 'Cormorant Garamond', serif; font-size: 18px; font-weight: 400; margin-bottom: 6px; color: var(--ink); }
+  .bulk-panel-stat { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--ink3); margin-bottom: 24px; letter-spacing: 0.06em; }
+  .bulk-panel-stat strong { color: var(--accent); font-weight: 400; font-size: 36px; font-family: 'Cormorant Garamond', serif; display: block; line-height: 1; margin-bottom: 4px; }
+  .bulk-format-label { font-size: 11px; color: var(--ink3); font-family: 'DM Mono', monospace; letter-spacing: 0.08em; margin-bottom: 10px; }
+  .bulk-format-opts { display: flex; gap: 6px; margin-bottom: 20px; }
+  .format-opt { flex: 1; padding: 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); text-align: center; cursor: pointer; font-size: 12px; font-family: 'DM Mono', monospace; color: var(--ink2); transition: all 0.15s; }
+  .format-opt:hover { border-color: var(--accent2); }
+  .format-opt.active { border-color: var(--accent); background: var(--accent); color: #fff; }
+  .bulk-export-btn { width: 100%; padding: 12px; background: var(--ink); color: var(--bg); border: none; border-radius: var(--radius); cursor: pointer; font-family: 'Noto Serif SC', serif; font-size: 13px; letter-spacing: 0.06em; transition: all 0.2s; }
+  .bulk-export-btn:hover:not(:disabled) { background: var(--accent); }
+  .bulk-export-btn:disabled { background: var(--line); color: var(--ink3); cursor: not-allowed; }
+  .bulk-copy-btn { width: 100%; padding: 10px; margin-top: 8px; background: transparent; color: var(--ink2); border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; font-family: 'Noto Serif SC', serif; font-size: 12px; letter-spacing: 0.06em; transition: all 0.2s; }
+  .bulk-copy-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  .bulk-copy-btn:disabled { color: var(--line); border-color: var(--line); cursor: not-allowed; }
+  .bulk-empty { text-align: center; padding: 48px 24px; color: var(--ink3); font-size: 14px; font-style: italic; }
+
+  /* ── MODALS ── */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(28,24,16,0.5); backdrop-filter: blur(2px); display: none; align-items: center; justify-content: center; z-index: 999; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 28px; max-width: 420px; width: 92%; box-shadow: 0 24px 64px rgba(0,0,0,0.15); max-height: 90vh; overflow-y: auto; }
+  .modal h3 { font-family: 'Cormorant Garamond', serif; font-size: 22px; font-weight: 400; margin-bottom: 6px; }
+  .modal-sub { font-size: 12px; color: var(--ink3); margin-bottom: 20px; line-height: 1.7; }
+  .modal-sub a { color: var(--accent); text-decoration: none; }
+  .modal-sub a:hover { text-decoration: underline; }
+  .export-options { display: flex; flex-direction: column; gap: 8px; }
+  .export-opt { padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; display: flex; align-items: center; gap: 12px; transition: all 0.15s; background: var(--bg2); }
+  .export-opt:hover { border-color: var(--accent); background: #E8E0D0; }
+  .export-opt-icon { font-size: 20px; }
+  .export-opt-info strong { display: block; font-size: 14px; font-weight: 400; }
+  .export-opt-info small { color: var(--ink3); font-size: 12px; }
+  .modal-close { width: 100%; margin-top: 16px; }
+  .modal-actions { display: flex; gap: 8px; margin-top: 16px; }
+  .modal-actions .btn { flex: 1; text-align: center; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-family: 'DM Mono', monospace; font-size: 11px; color: var(--ink3); letter-spacing: 0.08em; margin-bottom: 6px; }
+  .field input { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg2); color: var(--ink); font-family: 'DM Mono', monospace; font-size: 13px; outline: none; transition: border-color 0.15s; }
+  .field input:focus { border-color: var(--accent2); }
+  .field input::placeholder { color: var(--ink3); }
+  .field-hint { font-size: 11px; color: var(--ink3); margin-top: 5px; line-height: 1.5; }
+  .sync-status-msg { padding: 10px 14px; border-radius: var(--radius); font-size: 12px; font-family: 'DM Mono', monospace; margin-top: 10px; display: none; }
+  .sync-status-msg.ok { background: #DDF0E6; color: #2A6040; border: 1px solid #A8CABB; }
+  .sync-status-msg.err { background: #F0DDD9; color: #6A2A1E; border: 1px solid #C49088; }
+  .sync-status-msg.show { display: block; }
+  .modal-divider { border: none; border-top: 1px solid var(--line); margin: 18px 0; }
+
+  /* ── CONFIRM DIALOG ── */
+  .confirm-overlay { position: fixed; inset: 0; background: rgba(28,24,16,0.45); backdrop-filter: blur(2px); display: none; align-items: center; justify-content: center; z-index: 1100; }
+  .confirm-overlay.open { display: flex; }
+  .confirm-box { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 24px; max-width: 300px; width: 88%; box-shadow: 0 16px 48px rgba(0,0,0,0.15); }
+  .confirm-msg { font-size: 14px; color: var(--ink2); margin-bottom: 20px; line-height: 1.6; }
+  .confirm-btns { display: flex; gap: 8px; }
+  .confirm-btns .btn { flex: 1; text-align: center; }
+  .toast { position: fixed; bottom: 32px; left: 50%; transform: translateX(-50%) translateY(20px); background: var(--ink); color: var(--bg); padding: 10px 20px; border-radius: 20px; font-size: 13px; opacity: 0; transition: all 0.3s; z-index: 9999; white-space: nowrap; pointer-events: none; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
+  body::before { content: ''; position: fixed; inset: 0; background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E"); opacity: 0.025; pointer-events: none; z-index: 0; }
+  .nav, #view-calendar, #view-editor, #view-bulk { position: relative; z-index: 1; }
+
+  /* ── MOBILE ── */
+  @media (max-width: 640px) {
+    .nav { padding: 14px 16px; justify-content: space-between; }
+    .nav-left { flex-direction: row; align-items: center; gap: 8px; }
+    /* Hide label text on sync pill on mobile */
+    .sync-pill .label { display: none; }
+    /* On mobile, calendar nav buttons are replaced by the inline mobile-actions bar */
+    #nav-actions-calendar { display: none !important; }
+    /* Editor and bulk nav: controlled entirely by JS switchView(), no CSS override */
+
+    /* Calendar padding */
+    #view-calendar { padding: 16px 14px; }
+    .cal-header { margin-bottom: 18px; gap: 14px; }
+    .cal-title { font-size: 26px; }
+    .cal-title em { font-size: 16px; }
+
+    /* Show mobile action bar */
+    .mobile-actions { display: flex; }
+
+    /* Drafts */
+    .drafts-section { margin-top: 24px; }
+    .draft-date { display: none; }
+
+    /* Editor */
+    .editor-topbar { padding: 12px 14px; }
+    .editor-body { padding: 24px 14px; }
+    .editor-footer { padding: 12px 14px; }
+    .editor-title-input { font-size: 26px; }
+    /* Hide save/export from footer on mobile too */
+    .editor-footer-actions { display: none; }
+
+    /* Bulk */
+    .bulk-layout { flex-direction: column; padding: 16px 14px; }
+    .bulk-panel { width: 100%; position: static; }
+  }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav class="nav">
+  <div class="nav-left">
+    <div class="nav-logo">稿纸 <span></span> <small>WRITING</small></div>
+    <button class="sync-pill" id="sync-pill" onclick="openSyncModal()" title="同步设置">
+      <span class="dot"></span>
+      <span class="label" id="sync-label" style="font-family:'DM Mono',monospace;font-size:11px;color:var(--ink3);letter-spacing:0.06em;"></span>
+    </button>
+  </div>
+  <div class="nav-actions" id="nav-actions-calendar">
+    <button class="btn" onclick="openBulkView()">批量导出</button>
+    <button class="btn btn-primary" onclick="newDraft()">＋ 新建稿件</button>
+  </div>
+  <div class="nav-actions" id="nav-actions-editor" style="display:none">
+    <button class="btn btn-primary" onclick="saveDraft()">保存</button>
+  </div>
+  <div class="nav-actions" id="nav-actions-bulk" style="display:none">
+    <button class="btn" onclick="switchView('calendar')">← 返回</button>
+  </div>
+</nav>
+
+<!-- CALENDAR VIEW -->
+<div id="view-calendar">
+  <div style="max-width:960px;margin:0 auto;padding:36px;" id="cal-inner">
+    <div class="cal-header">
+      <button class="cal-prev" onclick="changeMonth(-1)">‹</button>
+      <div class="cal-title"><span id="cal-year"></span><em id="cal-month-name"></em></div>
+      <button class="cal-next" onclick="changeMonth(1)">›</button>
+    </div>
+    <div class="cal-weekdays">
+      <div class="cal-weekday">日</div><div class="cal-weekday">一</div><div class="cal-weekday">二</div>
+      <div class="cal-weekday">三</div><div class="cal-weekday">四</div><div class="cal-weekday">五</div><div class="cal-weekday">六</div>
+    </div>
+    <div class="cal-grid" id="cal-grid"></div>
+
+    <!-- Mobile-only action buttons below calendar -->
+    <div class="mobile-actions">
+      <button class="btn" onclick="openBulkView()">批量导出</button>
+      <button class="btn btn-primary" onclick="newDraft()">＋ 新建稿件</button>
+    </div>
+
+    <div class="drafts-section">
+      <div class="drafts-title">
+        <span>所有稿件</span>
+        <span id="draft-count-label" style="font-size:12px;font-family:'DM Mono',monospace;color:var(--ink3)"></span>
+      </div>
+      <div class="drafts-list" id="drafts-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- EDITOR VIEW -->
+<div id="view-editor">
+  <div class="editor-topbar">
+    <button class="editor-back" onclick="goBack()">← 返回</button>
+    <div class="editor-wc-display"><span id="wc-number">0</span><span>字</span></div>
+  </div>
+  <div class="editor-body">
+    <input type="text" class="editor-title-input" id="editor-title" placeholder="无题稿件…" />
+    <textarea class="editor-content-input" id="editor-content" placeholder="开始书写…" oninput="updateWordCount()"></textarea>
+  </div>
+  <div class="editor-footer">
+    <div class="editor-meta" id="editor-meta">未保存</div>
+  </div>
+</div>
+
+<!-- BULK EXPORT VIEW -->
+<div id="view-bulk">
+  <div class="bulk-layout">
+    <div class="bulk-tree">
+      <div class="bulk-tree-header">
+        <div class="bulk-tree-title">选择稿件</div>
+        <button class="bulk-select-all" onclick="toggleSelectAll()"><span id="select-all-label">全选</span></button>
+      </div>
+      <div id="bulk-date-tree"></div>
+    </div>
+    <div class="bulk-panel">
+      <div class="bulk-panel-inner">
+        <div class="bulk-panel-title">导出设置</div>
+        <div class="bulk-panel-stat"><strong id="bulk-selected-count">0</strong>篇稿件已选择</div>
+        <div class="bulk-format-label">文件格式</div>
+        <div class="bulk-format-opts">
+          <div class="format-opt active" id="fmt-txt" onclick="setFormat('txt')">.txt</div>
+          <div class="format-opt" id="fmt-md" onclick="setFormat('md')">.md</div>
+        </div>
+        <button class="bulk-export-btn" id="bulk-export-btn" onclick="doBulkExport()" disabled>下载所选稿件</button>
+        <button class="bulk-copy-btn" id="bulk-copy-btn" onclick="doBulkCopy()" disabled>复制到剪贴板</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SYNC SETTINGS MODAL -->
+<div class="modal-overlay" id="sync-modal" onclick="closeSyncModal(event)">
+  <div class="modal">
+    <h3>GitHub 同步</h3>
+    <div class="modal-sub">
+      配置后稿件会自动同步到你自己的 GitHub 私有仓库，换设备打开同一个网址即可读取数据。不配置则仅在本设备本地存储，完全正常使用。
+    </div>
+
+    <div style="background:var(--bg2);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;margin-bottom:20px;font-size:12px;line-height:2;color:var(--ink2);">
+      <div><strong style="font-family:'DM Mono',monospace;font-size:11px;color:var(--ink3);letter-spacing:0.08em;">第一步 · 生成 Token</strong></div>
+      <div>前往 <a href="https://github.com/settings/tokens/new?description=gaozhi-sync&scopes=repo" target="_blank" style="color:var(--accent);">GitHub → Settings → Tokens → Generate new token</a></div>
+      <div>Note 随意填，Expiration 选 <strong>No expiration</strong>，权限勾选 <strong>repo</strong>，点击生成。</div>
+      <div style="color:var(--red);margin-top:4px;">⚠️ Token 只显示一次，生成后立即复制保存到备忘录或密码管理器，离开页面就再也看不到了。</div>
+
+      <div style="margin-top:12px;"><strong style="font-family:'DM Mono',monospace;font-size:11px;color:var(--ink3);letter-spacing:0.08em;">第二步 · 新建仓库</strong></div>
+      <div>回到 GitHub 首页，点右上角 <strong>+</strong> → <strong>New repository</strong>，名字随意（如 <code style="background:var(--line);padding:1px 5px;border-radius:3px;">my-drafts</code>），visibility 选 <strong>Private</strong>，其他不用改，点 Create。</div>
+      <div>仓库地址即页面顶部显示的 <code style="background:var(--line);padding:1px 5px;border-radius:3px;">用户名/仓库名</code>。</div>
+
+      <div style="margin-top:12px;"><strong style="font-family:'DM Mono',monospace;font-size:11px;color:var(--ink3);letter-spacing:0.08em;">第三步 · 填入下方并保存</strong></div>
+      <div>每台新设备都需要重复填一次，Token 和仓库名相同。</div>
+    </div>
+
+    <div class="field">
+      <label>GITHUB TOKEN</label>
+      <input type="password" id="gh-token" placeholder="ghp_xxxxxxxxxxxx" autocomplete="off" />
+      <div class="field-hint">仅存在你本设备的浏览器本地，不会上传到任何服务器</div>
+    </div>
+    <div class="field">
+      <label>仓库地址</label>
+      <input type="text" id="gh-repo" placeholder="用户名/仓库名，例如 alice/my-drafts" autocomplete="off" />
+    </div>
+    <div class="sync-status-msg" id="sync-test-msg"></div>
+    <div class="modal-actions">
+      <button class="btn btn-sm" onclick="testGitHubConnection()">测试连接</button>
+      <button class="btn btn-sm btn-primary" onclick="saveGitHubSettings()">保存设置</button>
+    </div>
+    <hr class="modal-divider">
+    <div id="sync-clear-section" style="display:none">
+      <div style="font-size:12px;color:var(--ink3);margin-bottom:10px;font-family:'DM Mono',monospace;">当前已配置同步，可手动触发</div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-sm btn-green" onclick="pullFromGitHub(true)" style="flex:1">↓ 从 GitHub 拉取</button>
+        <button class="btn btn-sm" onclick="pushToGitHub(true)" style="flex:1">↑ 推送到 GitHub</button>
+      </div>
+      <div style="margin-top:10px;">
+        <button class="btn btn-sm" style="width:100%;color:var(--red);border-color:var(--red)" onclick="clearGitHubSettings()">清除同步配置</button>
+      </div>
+    </div>
+    <hr class="modal-divider">
+    <div>
+      <div style="font-size:12px;font-family:'DM Mono',monospace;color:var(--ink3);margin-bottom:10px;letter-spacing:0.04em">本地数据管理</div>
+      <div id="local-drafts-list" style="display:flex;flex-direction:column;gap:4px;margin-bottom:10px;max-height:200px;overflow-y:auto;"></div>
+      <button class="btn btn-sm" style="width:100%;font-size:11px;" onclick="openLocalDataManager()">管理本地稿件</button>
+    </div>
+    <button class="btn modal-close" onclick="closeSyncModal()">关闭</button>
+  </div>
+</div>
+
+<!-- SINGLE EXPORT MODAL -->
+<div class="modal-overlay" id="export-modal" onclick="closeExportModal(event)">
+  <div class="modal">
+    <h3>导出稿件</h3>
+    <div class="export-options">
+      <div class="export-opt" onclick="exportAs('txt')"><div class="export-opt-icon">📄</div><div class="export-opt-info"><strong>纯文本 .txt</strong><small>通用格式，任何编辑器可打开</small></div></div>
+      <div class="export-opt" onclick="exportAs('md')"><div class="export-opt-icon">📝</div><div class="export-opt-info"><strong>Markdown .md</strong><small>保留标题格式，适合后续排版</small></div></div>
+      <div class="export-opt" onclick="exportAs('copy')"><div class="export-opt-icon">📋</div><div class="export-opt-info"><strong>复制到剪贴板</strong><small>快速粘贴到其他应用</small></div></div>
+    </div>
+    <button class="btn modal-close" onclick="closeExportModal()">取消</button>
+  </div>
+</div>
+
+<!-- LOCAL DATA MANAGER -->
+<div class="modal-overlay" id="data-modal" onclick="closeDataModal(event)">
+  <div class="modal">
+    <h3>本地稿件管理</h3>
+    <div class="modal-sub">直接操作本地存储，不受 GitHub 同步影响。</div>
+    <div id="data-modal-list" style="display:flex;flex-direction:column;gap:4px;max-height:300px;overflow-y:auto;margin-bottom:16px;"></div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-sm" style="flex:1;color:var(--red);border-color:var(--red)" onclick="clearAllLocalDrafts()">清空全部本地稿件</button>
+      <button class="btn btn-sm" style="flex:1;" onclick="pushLocalToGitHub()">推送本地到 GitHub</button>
+    </div>
+    <button class="btn modal-close" onclick="closeDataModal()">关闭</button>
+  </div>
+</div>
+
+<!-- IN-APP CONFIRM DIALOG -->
+<div class="confirm-overlay" id="confirm-overlay">
+  <div class="confirm-box">
+    <div class="confirm-msg" id="confirm-msg"></div>
+    <div class="confirm-btns">
+      <button class="btn" id="confirm-cancel">取消</button>
+      <button class="btn" id="confirm-ok" style="color:var(--red);border-color:var(--red)">删除</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ══════════════════════════════════════
+//  IN-APP CONFIRM (replaces browser confirm())
+// ══════════════════════════════════════
+function appConfirm(msg, onOk) {
+  const overlay = document.getElementById('confirm-overlay');
+  document.getElementById('confirm-msg').textContent = msg;
+  overlay.classList.add('open');
+  const ok     = document.getElementById('confirm-ok');
+  const cancel = document.getElementById('confirm-cancel');
+  const cleanup = () => { overlay.classList.remove('open'); ok.onclick = null; cancel.onclick = null; };
+  ok.onclick     = () => { cleanup(); onOk(); };
+  cancel.onclick = () => cleanup();
+}
+
+// ══════════════════════════════════════
+//  STATE
+// ══════════════════════════════════════
+const STORAGE_KEY  = 'gaozhi_drafts';
+const GH_TOKEN_KEY = 'gaozhi_gh_token';
+const GH_REPO_KEY  = 'gaozhi_gh_repo';
+const GH_SHA_KEY   = 'gaozhi_gh_sha';
+const GH_FILE      = 'drafts.json';
+
+let currentDraftId = null;
+let calYear  = new Date().getFullYear();
+let calMonth = new Date().getMonth();
+let autoSaveTimer = null;
+let syncDebounce  = null;
+let bulkSelected  = new Set();
+let bulkFormat    = 'txt';
+let _blockSync    = false;  // prevents pull from overwriting during local delete
+
+const MONTH_NAMES = ['一月','二月','三月','四月','五月','六月','七月','八月','九月','十月','十一月','十二月'];
+
+// ══════════════════════════════════════
+//  STORAGE HELPERS
+// ══════════════════════════════════════
+function loadDrafts() {
+  try {
+    const drafts = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+    // Clean up any drafts with null/missing id (corrupted entries)
+    const clean = drafts.filter(d => d.id != null);
+    if (clean.length !== drafts.length) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(clean));
+    }
+    return clean;
+  } catch { return []; }
+}
+function saveDrafts(d) { localStorage.setItem(STORAGE_KEY, JSON.stringify(d)); }
+function getGHToken()  { return localStorage.getItem(GH_TOKEN_KEY) || ''; }
+function getGHRepo()   { return localStorage.getItem(GH_REPO_KEY)  || ''; }
+function getGHSha()    { return localStorage.getItem(GH_SHA_KEY)   || ''; }
+function setGHSha(s)   { localStorage.setItem(GH_SHA_KEY, s); }
+function isGHConfigured() { return !!(getGHToken() && getGHRepo()); }
+
+// ══════════════════════════════════════
+//  ENCODING HELPERS  ← 乱码修复在这里
+//  GitHub API 要求 base64，但 btoa/atob
+//  原生不支持中文，需要 URI 编码中转
+// ══════════════════════════════════════
+function toBase64(str) {
+  return btoa(unescape(encodeURIComponent(str)));
+}
+function fromBase64(b64) {
+  // GitHub 返回的 content 含换行，先去掉
+  return decodeURIComponent(escape(atob(b64.replace(/\n/g, ''))));
+}
+
+// ══════════════════════════════════════
+//  WORD COUNT
+// ══════════════════════════════════════
+function countWords(text) {
+  if (!text || !text.trim()) return 0;
+  const cjk   = (text.match(/[\u4e00-\u9fff\u3400-\u4dbf\uff00-\uffef]/g) || []).length;
+  const latin = (text.replace(/[\u4e00-\u9fff\u3400-\u4dbf\uff00-\uffef]/g,'').match(/\b\w+\b/g) || []).length;
+  return cjk + latin;
+}
+function updateWordCount() {
+  document.getElementById('wc-number').textContent = countWords(document.getElementById('editor-content').value).toLocaleString();
+  clearTimeout(autoSaveTimer);
+  autoSaveTimer = setTimeout(autoSave, 2000);
+}
+function todayDateStr() {
+  const t = new Date();
+  return `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`;
+}
+function getDailyWordCounts() {
+  const c = {};
+  loadDrafts().forEach(d => { const k = d.date || d.updatedAt?.split('T')[0]; if (k) c[k] = (c[k]||0) + (d.wordCount||0); });
+  return c;
+}
+
+// ══════════════════════════════════════
+//  GITHUB SYNC
+// ══════════════════════════════════════
+function setSyncPill(state, label) {
+  document.getElementById('sync-pill').className = 'sync-pill ' + (state||'');
+  document.getElementById('sync-label').textContent = label;
+}
+
+async function ghRequest(method, path, body) {
+  const res = await fetch(`https://api.github.com/repos/${getGHRepo()}/contents/${path}`, {
+    method,
+    headers: {
+      'Authorization': `Bearer ${getGHToken()}`,
+      'Content-Type': 'application/json',
+      'Accept': 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28'
+    },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  return res;
+}
+
+async function pullFromGitHub(manual = false) {
+  if (!isGHConfigured()) return;
+  if (manual) setSyncPill('syncing', '拉取中…');
+  try {
+    const res = await ghRequest('GET', GH_FILE);
+    if (res.status === 404) {
+      // GitHub file doesn't exist - just clear SHA and let next save create it
+      setGHSha('');
+      setSyncPill('synced', '已同步');
+      if (manual) { showToast('仓库暂无数据，保存稿件后会自动同步'); closeSyncModal(); }
+      return;
+    }
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    setGHSha(data.sha);
+    // ← 使用 fromBase64 正确解码中文
+    const drafts = JSON.parse(fromBase64(data.content));
+    if (_blockSync) return; // local write in progress, skip overwrite
+    saveDrafts(drafts);
+    renderCalendar();
+    renderDraftsList();
+    setSyncPill('synced', '已同步');
+    if (manual) { showToast('已从 GitHub 拉取最新数据'); closeSyncModal(); }
+  } catch(e) {
+    setSyncPill('error', '同步失败');
+    if (manual) showToast('拉取失败：' + e.message);
+  }
+}
+
+async function pushToGitHub(manual = false) {
+  if (!isGHConfigured()) return;
+  setSyncPill('syncing', '同步中…');
+  try {
+    // ← 使用 toBase64 正确编码中文
+    const content = toBase64(JSON.stringify(loadDrafts(), null, 2));
+    const sha  = getGHSha();
+    const body = { message: 'sync: update drafts', content };
+    if (sha) body.sha = sha;
+    const res = await ghRequest('PUT', GH_FILE, body);
+    if (res.status === 409) {
+      // 冲突：先拉取再推送
+      await pullFromGitHub(false);
+      await pushToGitHub(false);
+      return;
+    }
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    setGHSha(data.content.sha);
+    setSyncPill('synced', '已同步');
+    if (manual) { showToast('已推送到 GitHub'); closeSyncModal(); }
+  } catch(e) {
+    setSyncPill('error', '同步失败');
+    if (manual) showToast('推送失败：' + e.message);
+  }
+}
+
+function schedulePush() {
+  if (!isGHConfigured()) return;
+  clearTimeout(syncDebounce);
+  syncDebounce = setTimeout(() => pushToGitHub(false), 3000);
+}
+
+async function testGitHubConnection() {
+  const token = document.getElementById('gh-token').value.trim();
+  const repo  = document.getElementById('gh-repo').value.trim();
+  const msg   = document.getElementById('sync-test-msg');
+  msg.className = 'sync-status-msg show'; msg.textContent = '连接中…';
+  if (!token || !repo) { msg.className = 'sync-status-msg err show'; msg.textContent = 'Token 和仓库地址不能为空'; return; }
+  if (!repo.includes('/')) { msg.className = 'sync-status-msg err show'; msg.textContent = '仓库格式应为 用户名/仓库名'; return; }
+  try {
+    const res = await fetch(`https://api.github.com/repos/${repo}`, {
+      headers: { 'Authorization': `Bearer ${token}`, 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }
+    });
+    if (res.status === 401) { msg.className = 'sync-status-msg err show'; msg.textContent = 'Token 无效，请重新生成'; return; }
+    if (res.status === 404) { msg.className = 'sync-status-msg err show'; msg.textContent = '仓库不存在，或 Token 没有访问权限'; return; }
+    if (!res.ok) { msg.className = 'sync-status-msg err show'; msg.textContent = '连接失败：HTTP ' + res.status; return; }
+    const data = await res.json();
+    if (!data.private) { msg.className = 'sync-status-msg err show'; msg.textContent = '⚠️ 该仓库是公开仓库，建议使用私有仓库保护隐私'; return; }
+    msg.className = 'sync-status-msg ok show'; msg.textContent = '✓ 连接成功：' + data.full_name;
+  } catch(e) { msg.className = 'sync-status-msg err show'; msg.textContent = '网络错误：' + e.message; }
+}
+
+function saveGitHubSettings() {
+  const token = document.getElementById('gh-token').value.trim();
+  const repo  = document.getElementById('gh-repo').value.trim();
+  if (!token || !repo) { showToast('请填写 Token 和仓库地址'); return; }
+  if (!repo.includes('/')) { showToast('仓库格式应为 用户名/仓库名'); return; }
+  localStorage.setItem(GH_TOKEN_KEY, token);
+  localStorage.setItem(GH_REPO_KEY,  repo);
+  localStorage.removeItem(GH_SHA_KEY);
+  updateSyncModalUI();
+  closeSyncModal();
+  showToast('同步配置已保存，正在连接…');
+  pullFromGitHub(false);
+}
+
+function clearGitHubSettings() {
+  appConfirm('确定要清除 GitHub 同步配置吗？本地数据不会丢失。', () => {
+    [GH_TOKEN_KEY, GH_REPO_KEY, GH_SHA_KEY].forEach(k => localStorage.removeItem(k));
+    setSyncPill('', '未同步');
+    updateSyncModalUI();
+    showToast('同步配置已清除');
+  });
+}
+
+function updateSyncModalUI() {
+  const on = isGHConfigured();
+  document.getElementById('sync-clear-section').style.display = on ? 'block' : 'none';
+  if (on) { document.getElementById('gh-token').value = getGHToken(); document.getElementById('gh-repo').value = getGHRepo(); }
+}
+
+// ══════════════════════════════════════
+//  CALENDAR
+// ══════════════════════════════════════
+function renderCalendar() {
+  document.getElementById('cal-year').textContent       = calYear;
+  document.getElementById('cal-month-name').textContent = MONTH_NAMES[calMonth];
+  const grid    = document.getElementById('cal-grid');
+  grid.innerHTML = '';
+  const wcs      = getDailyWordCounts();
+  const todayStr = todayDateStr();
+  const first    = new Date(calYear, calMonth, 1).getDay();
+  const days     = new Date(calYear, calMonth+1, 0).getDate();
+  for (let i = 0; i < first; i++) { const e = document.createElement('div'); e.className = 'cal-day empty'; grid.appendChild(e); }
+  for (let d = 1; d <= days; d++) {
+    const ds  = `${calYear}-${String(calMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const wc  = wcs[ds] || 0;
+    const cell = document.createElement('div');
+    cell.className = 'cal-day' + (ds===todayStr?' today':'') + (wc>0?' has-words':'');
+    cell.onclick   = () => openDayDrafts(ds);
+    const num = document.createElement('div'); num.className = 'cal-day-num'; num.textContent = d;
+    const wcEl= document.createElement('div'); wcEl.className = 'cal-day-words'; wcEl.textContent = wc > 0 ? wc.toLocaleString() : '';
+    cell.appendChild(num); cell.appendChild(wcEl);
+    grid.appendChild(cell);
+  }
+}
+
+function changeMonth(d) { calMonth += d; if (calMonth<0){calMonth=11;calYear--;} if (calMonth>11){calMonth=0;calYear++;} renderCalendar(); }
+
+function openDayDrafts(ds) {
+  const list = loadDrafts().filter(d => d.date === ds);
+  if (list.length===1) openDraft(list[0].id);
+  else if (list.length>1) { const el=document.querySelector(`[data-date="${ds}"]`); if(el) el.scrollIntoView({behavior:'smooth',block:'center'}); }
+  else newDraftWithDate(ds);
+}
+
+// ══════════════════════════════════════
+//  DRAFTS LIST
+// ══════════════════════════════════════
+function renderDraftsList() {
+  const drafts = loadDrafts().sort((a,b) => new Date(b.updatedAt)-new Date(a.updatedAt));
+  document.getElementById('draft-count-label').textContent = drafts.length ? `共 ${drafts.length} 篇` : '';
+  const list = document.getElementById('drafts-list');
+  if (!drafts.length) { list.innerHTML='<div class="draft-empty">还没有稿件，点击「新建稿件」开始书写</div>'; return; }
+  list.innerHTML = drafts.map(d=>`
+    <div class="draft-item" data-date="${d.date}" data-id="${d.id}" onclick="openDraft('${d.id}')">
+      <div class="draft-date">${d.date||'—'}</div>
+      <div class="draft-title-text">${d.title||'无题稿件'}</div>
+      <div class="draft-wc">${(d.wordCount||0).toLocaleString()} 字</div>
+      <div class="draft-actions" onclick="event.stopPropagation()">
+        <button class="draft-action-btn" onclick="exportDraft('${d.id}')" title="导出">⬇</button>
+        <button class="draft-action-btn" onclick="deleteDraft('${d.id}')" title="删除">✕</button>
+      </div>
+    </div>`).join('');
+}
+
+// ══════════════════════════════════════
+//  DRAFT OPS
+// ══════════════════════════════════════
+function newDraft() { newDraftWithDate(todayDateStr()); }
+function newDraftWithDate(ds) {
+  currentDraftId='draft_'+Date.now();
+  document.getElementById('editor-title').value='';
+  document.getElementById('editor-content').value='';
+  document.getElementById('wc-number').textContent='0';
+  document.getElementById('editor-meta').textContent='新建稿件 · '+ds;
+  window._currentDraftDate=ds;
+  switchView('editor');
+  document.getElementById('editor-title').focus();
+}
+function openDraft(id) {
+  const d=loadDrafts().find(d=>d.id===id); if(!d) return;
+  currentDraftId=id;
+  document.getElementById('editor-title').value=d.title||'';
+  document.getElementById('editor-content').value=d.content||'';
+  document.getElementById('wc-number').textContent=countWords(d.content).toLocaleString();
+  document.getElementById('editor-meta').textContent='上次保存 · '+(d.updatedAt?.replace('T',' ').slice(0,16)||'—');
+  window._currentDraftDate=d.date;
+  switchView('editor');
+}
+function _persistDraft() {
+  const drafts=loadDrafts();
+  const title=document.getElementById('editor-title').value;
+  const content=document.getElementById('editor-content').value;
+  const wc=countWords(content);
+  const now=new Date().toISOString();
+  const ds=window._currentDraftDate||todayDateStr();
+  const idx=drafts.findIndex(d=>d.id===currentDraftId);
+  if (idx>=0) drafts[idx]={...drafts[idx],title,content,wordCount:wc,updatedAt:now,date:ds};
+  else drafts.push({id:currentDraftId,title,content,wordCount:wc,date:ds,createdAt:now,updatedAt:now});
+  saveDrafts(drafts);
+  return now;
+}
+function saveDraft() {
+  const now=_persistDraft();
+  document.getElementById('editor-meta').textContent='已保存 · '+now.replace('T',' ').slice(0,16);
+  showToast('已保存');
+  schedulePush();
+}
+function autoSave() {
+  if (!currentDraftId||!document.getElementById('editor-content').value.trim()) return;
+  const now=_persistDraft();
+  document.getElementById('editor-meta').textContent='自动保存 · '+now.replace('T',' ').slice(0,16);
+  schedulePush();
+}
+function deleteDraft(id) {
+  appConfirm('确定要删除这篇稿件吗？', () => {
+    _blockSync = true;
+    saveDrafts(loadDrafts().filter(d => d.id !== id));
+    renderCalendar();
+    renderDraftsList();
+    showToast('已删除');
+    // push the deletion to GitHub, then unblock
+    clearTimeout(syncDebounce);
+    if (isGHConfigured()) {
+      pushToGitHub(false).finally(() => { _blockSync = false; });
+    } else {
+      _blockSync = false;
+    }
+  });
+}
+
+// ══════════════════════════════════════
+//  SINGLE EXPORT
+// ══════════════════════════════════════
+let exportTargetId=null;
+function openExportModal()  { exportTargetId=currentDraftId; document.getElementById('export-modal').classList.add('open'); }
+function closeExportModal(e){ if(e&&e.target!==document.getElementById('export-modal')&&!e.target.closest('.modal-close'))return; document.getElementById('export-modal').classList.remove('open'); }
+function exportDraft(id)    { exportTargetId=id; document.getElementById('export-modal').classList.add('open'); }
+function exportAs(type) {
+  const id=exportTargetId||currentDraftId;
+  let title,content;
+  if (id) { const d=loadDrafts().find(d=>d.id===id); if(!d)return; title=d.title||'无题稿件'; content=d.content||''; }
+  else { title=document.getElementById('editor-title').value||'无题稿件'; content=document.getElementById('editor-content').value||''; }
+  if (type==='copy') { navigator.clipboard.writeText(title+'\n\n'+content).then(()=>showToast('已复制到剪贴板')); document.getElementById('export-modal').classList.remove('open'); return; }
+  const isMd=type==='md';
+  downloadText(isMd?`# ${title}\n\n${content}`:`${title}\n\n${content}`,`${title}.${type}`,isMd?'text/markdown':'text/plain');
+  document.getElementById('export-modal').classList.remove('open'); showToast('导出成功');
+}
+
+// ══════════════════════════════════════
+//  BULK EXPORT
+// ══════════════════════════════════════
+function openBulkView() { bulkSelected.clear(); renderBulkTree(); updateBulkPanel(); switchView('bulk'); }
+function draftsByDate() {
+  const map={};
+  loadDrafts().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).forEach(d=>{const k=d.date||'未知日期';if(!map[k])map[k]=[];map[k].push(d);});
+  return map;
+}
+function renderBulkTree() {
+  const tree=document.getElementById('bulk-date-tree');
+  const map=draftsByDate(); const dates=Object.keys(map);
+  if (!dates.length) { tree.innerHTML='<div class="bulk-empty">还没有稿件</div>'; return; }
+  tree.innerHTML='';
+  dates.forEach(date=>{
+    const items=map[date]; const totalWC=items.reduce((s,d)=>s+(d.wordCount||0),0);
+    const group=document.createElement('div'); group.className='date-group'; group.dataset.date=date;
+    const header=document.createElement('div'); header.className='date-group-header';
+    header.innerHTML=`<span class="dg-toggle">▶</span><div class="dg-cb" id="cb-group-${CSS.escape(date)}"></div><div class="dg-date">${date}</div><div class="dg-count">${items.length} 篇</div><div class="dg-wc">${totalWC.toLocaleString()} 字</div>`;
+    header.addEventListener('click',e=>{if(!e.target.classList.contains('dg-cb'))group.classList.toggle('open');});
+    header.querySelector('.dg-cb').addEventListener('click',e=>{e.stopPropagation();const all=items.every(d=>bulkSelected.has(d.id));items.forEach(d=>all?bulkSelected.delete(d.id):bulkSelected.add(d.id));renderBulkCheckboxes();updateBulkPanel();});
+    const itemsDiv=document.createElement('div'); itemsDiv.className='date-group-items';
+    items.forEach(d=>{
+      const row=document.createElement('div'); row.className='bulk-draft-row'; row.dataset.id=d.id;
+      row.innerHTML=`<div class="dr-cb">✓</div><div class="dr-title">${d.title||'无题稿件'}</div><div class="dr-wc">${(d.wordCount||0).toLocaleString()} 字</div>`;
+      row.addEventListener('click',()=>{bulkSelected.has(d.id)?bulkSelected.delete(d.id):bulkSelected.add(d.id);renderBulkCheckboxes();updateBulkPanel();});
+      itemsDiv.appendChild(row);
+    });
+    group.appendChild(header); group.appendChild(itemsDiv); tree.appendChild(group);
+  });
+  renderBulkCheckboxes();
+}
+function renderBulkCheckboxes() {
+  const map=draftsByDate();
+  document.querySelectorAll('.bulk-draft-row').forEach(r=>r.classList.toggle('selected',bulkSelected.has(r.dataset.id)));
+  Object.keys(map).forEach(date=>{
+    const items=map[date]; const cb=document.getElementById('cb-group-'+CSS.escape(date)); if(!cb)return;
+    const sel=items.filter(d=>bulkSelected.has(d.id)).length; const hdr=cb.closest('.date-group-header');
+    if(sel===0){cb.className='dg-cb';cb.textContent='';hdr?.classList.remove('has-checked');}
+    else if(sel===items.length){cb.className='dg-cb checked';cb.textContent='✓';hdr?.classList.add('has-checked');}
+    else{cb.className='dg-cb indeterminate';cb.textContent='–';hdr?.classList.add('has-checked');}
+  });
+  const all=loadDrafts();
+  document.getElementById('select-all-label').textContent=(all.length>0&&all.every(d=>bulkSelected.has(d.id)))?'取消全选':'全选';
+}
+function updateBulkPanel() { const n=bulkSelected.size; document.getElementById('bulk-selected-count').textContent=n; document.getElementById('bulk-export-btn').disabled=n===0; document.getElementById('bulk-copy-btn').disabled=n===0; }
+function toggleSelectAll() { const all=loadDrafts(); const allSel=all.length>0&&all.every(d=>bulkSelected.has(d.id)); allSel?bulkSelected.clear():all.forEach(d=>bulkSelected.add(d.id)); renderBulkCheckboxes(); updateBulkPanel(); }
+function setFormat(fmt) { bulkFormat=fmt; document.querySelectorAll('.format-opt').forEach(el=>el.classList.remove('active')); document.getElementById('fmt-'+fmt).classList.add('active'); }
+function buildBulkText(drafts) { return drafts.map(d=>bulkFormat==='md'?`# ${d.title||'无题稿件'}\n\n${d.content||''}`:`${d.title||'无题稿件'}\n\n${d.content||''}`).join('\n\n'+'─'.repeat(40)+'\n\n'); }
+function doBulkExport() { if(!bulkSelected.size)return; const sel=loadDrafts().filter(d=>bulkSelected.has(d.id)).sort((a,b)=>(a.date||'').localeCompare(b.date||'')); const text=buildBulkText(sel); const name=sel.length===1?`${sel[0].title||'无题稿件'}.${bulkFormat}`:`稿件合集_${sel[0].date}_${sel[sel.length-1].date}.${bulkFormat}`; downloadText(text,name,bulkFormat==='md'?'text/markdown':'text/plain'); showToast(`已导出 ${sel.length} 篇稿件`); }
+function doBulkCopy() { if(!bulkSelected.size)return; const sel=loadDrafts().filter(d=>bulkSelected.has(d.id)).sort((a,b)=>(a.date||'').localeCompare(b.date||'')); navigator.clipboard.writeText(buildBulkText(sel)).then(()=>showToast(`已复制 ${sel.length} 篇稿件`)); }
+
+// ══════════════════════════════════════
+//  SYNC MODAL
+// ══════════════════════════════════════
+function openSyncModal()  { updateSyncModalUI(); document.getElementById('sync-test-msg').className='sync-status-msg'; document.getElementById('sync-modal').classList.add('open'); }
+function closeSyncModal(e){ if(e&&e.target!==document.getElementById('sync-modal')&&!e.target.closest('.modal-close'))return; document.getElementById('sync-modal').classList.remove('open'); }
+
+// ══════════════════════════════════════
+//  NAVIGATION
+// ══════════════════════════════════════
+function switchView(view) {
+  document.getElementById('view-calendar').style.display='none';
+  document.getElementById('view-editor').classList.remove('active');
+  document.getElementById('view-bulk').classList.remove('active');
+  ['calendar','editor','bulk'].forEach(v=>{ const el=document.getElementById('nav-actions-'+v); if(el) el.style.display='none'; });
+  if (view==='editor') { document.getElementById('view-editor').classList.add('active'); document.getElementById('nav-actions-editor').style.display='flex'; }
+  else if (view==='bulk') { document.getElementById('view-bulk').classList.add('active'); document.getElementById('nav-actions-bulk').style.display='flex'; }
+  else { document.getElementById('view-calendar').style.display='block'; document.getElementById('nav-actions-calendar').style.display='flex'; renderCalendar(); renderDraftsList(); }
+}
+function goBack() {
+  clearTimeout(autoSaveTimer);
+  if (document.getElementById('editor-content').value.trim()) saveDraft();
+  currentDraftId=null; window._currentDraftDate=null; switchView('calendar');
+}
+
+// ══════════════════════════════════════
+//  UTILS
+// ══════════════════════════════════════
+function downloadText(text, filename, mime) {
+  const blob=new Blob([text],{type:mime+';charset=utf-8'}); const url=URL.createObjectURL(blob);
+  const a=document.createElement('a'); a.href=url; a.download=filename; a.click(); URL.revokeObjectURL(url);
+}
+function showToast(msg) { const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2200); }
+
+// ══════════════════════════════════════
+//  LOCAL DATA MANAGER
+// ══════════════════════════════════════
+function openLocalDataManager() {
+  renderDataModalList();
+  document.getElementById('data-modal').classList.add('open');
+}
+function closeDataModal(e) {
+  if (e && e.target !== document.getElementById('data-modal') && !e.target.closest('.modal-close')) return;
+  document.getElementById('data-modal').classList.remove('open');
+}
+function renderDataModalList() {
+  const drafts = loadDrafts().sort((a,b) => new Date(b.updatedAt)-new Date(a.updatedAt));
+  const list = document.getElementById('data-modal-list');
+  if (!drafts.length) {
+    list.innerHTML = '<div style="font-size:13px;color:var(--ink3);padding:16px;text-align:center;">本地暂无稿件</div>';
+    return;
+  }
+  list.innerHTML = drafts.map(d => `
+    <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--radius);">
+      <div style="flex:1;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${d.title || '无题稿件'}</div>
+      <div style="font-family:'DM Mono',monospace;font-size:11px;color:var(--ink3);flex-shrink:0;">${d.date||''}</div>
+      <button onclick="deleteLocalDraft('${d.id}')" style="border:none;background:transparent;cursor:pointer;color:var(--red);font-size:16px;padding:0 4px;flex-shrink:0;line-height:1;">×</button>
+    </div>`).join('');
+}
+function deleteLocalDraft(id) {
+  _blockSync = true;
+  saveDrafts(loadDrafts().filter(d => d.id !== id));
+  renderDataModalList();
+  renderCalendar();
+  renderDraftsList();
+  showToast('已删除');
+  // push updated list to GitHub immediately
+  clearTimeout(syncDebounce);
+  if (isGHConfigured()) {
+    pushToGitHub(false).finally(() => { _blockSync = false; });
+  } else {
+    _blockSync = false;
+  }
+}
+function clearAllLocalDrafts() {
+  appConfirm('确定清空全部本地稿件吗？此操作不可恢复。', () => {
+    _blockSync = true;
+    saveDrafts([]);
+    renderDataModalList();
+    renderCalendar();
+    renderDraftsList();
+    showToast('已清空');
+    clearTimeout(syncDebounce);
+    if (isGHConfigured()) {
+      pushToGitHub(false).finally(() => { _blockSync = false; });
+    } else {
+      _blockSync = false;
+    }
+  });
+}
+function pushLocalToGitHub() {
+  if (!isGHConfigured()) { showToast('请先配置 GitHub 同步'); return; }
+  setGHSha(''); // force recreate file
+  pushToGitHub(true);
+}
+
+document.addEventListener('keydown', e => {
+  if ((e.metaKey||e.ctrlKey)&&e.key==='s') { e.preventDefault(); if(document.getElementById('view-editor').classList.contains('active')) saveDraft(); }
+  if (e.key==='Escape') { document.getElementById('export-modal').classList.remove('open'); document.getElementById('sync-modal').classList.remove('open'); document.getElementById('data-modal').classList.remove('open'); }
+});
+
+// ══════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════
+calYear=new Date().getFullYear(); calMonth=new Date().getMonth();
+renderCalendar(); renderDraftsList();
+if (isGHConfigured()) { setSyncPill('syncing','连接中…'); pullFromGitHub(false); }
+else setSyncPill('','未同步');
+</script>
+</body>
+</html>
